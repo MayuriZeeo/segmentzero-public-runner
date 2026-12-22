@@ -1,0 +1,216 @@
+name: render-private-project-30-shard
+
+# Public runner repository: workflow and generic scripts only.
+# The source project stays in MayuriZeeo/segmentzero-render (private) and is
+# checked out at runtime with a read-only fine-grained token secret.
+# Standard GitHub-hosted runners for public repositories provide the larger
+# 4 vCPU / 16 GB class; the job log prints the actual CPU/RAM it received.
+# Matrix has 30 shards. GitHub Free may run only 20 jobs concurrently, so
+# the remaining shards queue automatically.
+
+on:
+  workflow_dispatch:
+    inputs:
+      total_frames:
+        description: "Total frames to render (test: 180; full example: 1374)"
+        required: true
+        type: number
+        default: 180
+      fps:
+        description: "Frames per second"
+        required: true
+        type: number
+        default: 30
+      scale:
+        description: "Render scale (0.5 test, 1 native)"
+        required: true
+        type: choice
+        options:
+          - "0.5"
+          - "1"
+          - "2"
+        default: "0.5"
+      audio_path:
+        description: "Audio path inside private repo; empty means silent AAC"
+        required: false
+        type: string
+        default: "project/bed.wav"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: private-project-render
+  cancel-in-progress: false
+
+jobs:
+  shard:
+    name: shard-${{ matrix.shard }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 30
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+                16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29]
+    steps:
+      - name: Checkout public runner scripts
+        uses: actions/checkout@v4
+        with:
+          path: runner
+          persist-credentials: false
+
+      - name: Checkout private source project
+        uses: actions/checkout@v4
+        with:
+          repository: MayuriZeeo/segmentzero-render
+          ref: main
+          token: ${{ secrets.PRIVATE_REPO_TOKEN }}
+          path: private-src
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Runner info
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          echo "shard=$SHARD host=$(hostname)"
+          nproc
+          free -h
+          df -h .
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install ffmpeg and Chrome headless shell
+        working-directory: private-src/project
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          npm install --no-save three@0.170.0 puppeteer-core@24
+          export PUPPETEER_CACHE_DIR="$PWD/.puppeteer"
+          npx -y @puppeteer/browsers install chrome-headless-shell@stable
+          CHROME=$(find .puppeteer -name chrome-headless-shell -type f | head -1)
+          test -n "$CHROME"
+          echo "CHROME_PATH=$PWD/$CHROME" >> "$GITHUB_ENV"
+          "$PWD/$CHROME" --version
+
+      - name: Plan shard frame range
+        id: plan
+        env:
+          TOTAL_FRAMES: ${{ inputs.total_frames }}
+          SHARD: ${{ matrix.shard }}
+        run: |
+          python3 - <<'PY'
+          import os
+          total = int(float(os.environ["TOTAL_FRAMES"]))
+          if total <= 0:
+              raise SystemExit("total_frames must be positive")
+          PY
+          read START END < <(python3 runner/scripts/plan.py "$TOTAL_FRAMES" 30 "$SHARD")
+          echo "shard $SHARD: frames $START..$((END - 1)) ($((END - START)) frames)"
+          echo "start=$START" >> "$GITHUB_OUTPUT"
+          echo "end=$END" >> "$GITHUB_OUTPUT"
+
+      - name: Render chunk
+        if: steps.plan.outputs.end != steps.plan.outputs.start
+        env:
+          SHARD: ${{ matrix.shard }}
+          START_FRAME: ${{ steps.plan.outputs.start }}
+          END_FRAME: ${{ steps.plan.outputs.end }}
+          FPS: ${{ inputs.fps }}
+          SCALE: ${{ inputs.scale }}
+        run: |
+          OUT_DIR="out/shard-$(printf %02d "$SHARD")"
+          node runner/scripts/shard-render.mjs \
+            --project private-src/project \
+            --shard "$SHARD" \
+            --start-frame "$START_FRAME" \
+            --end-frame "$END_FRAME" \
+            --fps "$FPS" \
+            --scale "$SCALE" \
+            --out-dir "$OUT_DIR" \
+            --required-files index.html,main.js \
+            --preflight
+
+      - name: Upload shard frames
+        if: steps.plan.outputs.end != steps.plan.outputs.start
+        uses: actions/upload-artifact@v4
+        with:
+          name: render-shard-${{ matrix.shard }}
+          path: out/shard-*/frame_*.jpg
+          if-no-files-found: error
+          retention-days: 1
+
+  merge:
+    name: merge-final
+    needs: shard
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout public runner scripts
+        uses: actions/checkout@v4
+        with:
+          path: runner
+          persist-credentials: false
+
+      - name: Checkout private source project for audio
+        uses: actions/checkout@v4
+        with:
+          repository: MayuriZeeo/segmentzero-render
+          ref: main
+          token: ${{ secrets.PRIVATE_REPO_TOKEN }}
+          path: private-src
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Install ffmpeg
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+
+      - name: Download shard artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: render-shard-*
+          path: shards
+
+      - name: Resolve private audio path
+        id: audio
+        env:
+          AUDIO_PATH: ${{ inputs.audio_path }}
+        run: |
+          if [ -z "$AUDIO_PATH" ]; then
+            echo "path=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          AUDIO=$(python3 - <<'PY'
+          import os
+          from pathlib import Path
+          root = Path("private-src").resolve()
+          target = (root / os.environ["AUDIO_PATH"]).resolve()
+          if root not in target.parents:
+              raise SystemExit("audio_path must stay inside the private repository")
+          print(target)
+          PY
+          )
+          test -f "$AUDIO"
+          echo "path=$AUDIO" >> "$GITHUB_OUTPUT"
+
+      - name: Merge frames and mux audio
+        env:
+          FPS: ${{ inputs.fps }}
+          TOTAL_FRAMES: ${{ inputs.total_frames }}
+          AUDIO: ${{ steps.audio.outputs.path }}
+          OUT: render-final.mp4
+        run: bash runner/scripts/merge.sh
+
+      - name: Upload final video
+        uses: actions/upload-artifact@v4
+        with:
+          name: render-final
+          path: final/render-final.mp4
+          if-no-files-found: error
+          retention-days: 3

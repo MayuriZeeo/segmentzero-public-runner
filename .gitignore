@@ -1,0 +1,11 @@
+private-src/
+out/
+shards/
+frames-all/
+final/
+node_modules/
+.puppeteer/
+*.mp4
+*.jpg
+*.wav
+*.ttf
