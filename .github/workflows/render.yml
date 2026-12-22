@@ -91,7 +91,7 @@ jobs:
           sudo apt-get install -y -qq ffmpeg
           npm install --no-save three@0.170.0 puppeteer-core@24
           export PUPPETEER_CACHE_DIR="$PWD/.puppeteer"
-          npx -y @puppeteer/browsers install chrome-headless-shell@stable
+          mkdir -p .puppeteer && npx -y @puppeteer/browsers install chrome-headless-shell@stable --path "$PWD/.puppeteer"
           CHROME=$(find .puppeteer -name chrome-headless-shell -type f | head -1)
           test -n "$CHROME"
           echo "CHROME_PATH=$PWD/$CHROME" >> "$GITHUB_ENV"
