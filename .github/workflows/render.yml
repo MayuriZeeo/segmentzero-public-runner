@@ -12,10 +12,10 @@ on:
   workflow_dispatch:
     inputs:
       total_frames:
-        description: "Total frames to render (test: 180; full example: 1374)"
+        description: "Total frames to render (full: 1345 = 44.833s x 30fps; test: 180)"
         required: true
         type: number
-        default: 180
+        default: 1345
       fps:
         description: "Frames per second"
         required: true
@@ -34,7 +34,7 @@ on:
         description: "Audio path inside private repo; empty means silent AAC"
         required: false
         type: string
-        default: "project/bed.wav"
+        default: "project/audio-final.wav"
 
 permissions:
   contents: read

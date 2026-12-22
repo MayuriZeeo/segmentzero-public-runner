@@ -14,9 +14,9 @@ if [ -n "${TOTAL_FRAMES:-}" ] && [ "$COUNT" -ne "$TOTAL_FRAMES" ]; then
 fi
 DUR=$(python3 -c "print($COUNT/$FPS)")
 if [ -f "$AUDIO" ]; then
-  # bed di-loop/dipotong mengikuti durasi film, fade-out 0.6s
-  ffmpeg -y -v error -framerate "$FPS" -i frames-all/frame_%05d.jpg -stream_loop -1 -i "$AUDIO" \
-    -filter_complex "[1:a]atrim=0:$DUR,afade=t=out:st=$(python3 -c "print(max(0,$DUR-0.6))"):d=0.6,aresample=48000[a]" \
+  # audio final mix VO+musik: pad/trim mengikuti durasi film, tanpa loop
+  ffmpeg -y -v error -framerate "$FPS" -i frames-all/frame_%05d.jpg -i "$AUDIO" \
+    -filter_complex "[1:a]aresample=48000,apad,atrim=0:$DUR[a]" \
     -map 0:v -map '[a]' -c:v libx264 -pix_fmt yuv420p -crf 18 -preset medium \
     -c:a aac -b:a 192k -ar 48000 -ac 2 -movflags +faststart -t "$DUR" "final/$OUT"
 else
