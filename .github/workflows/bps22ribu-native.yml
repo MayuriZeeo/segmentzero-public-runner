@@ -2,7 +2,7 @@ name: bps22ribu-native-30-shard
 on:
   workflow_dispatch:
     inputs:
-      total_frames: {description: "345=23.0s x15fps native", required: true, type: number, default: 345}
+      total_frames: {description: "724 x15fps native", required: true, type: number, default: 724}
 permissions: {contents: read}
 concurrency: {group: bps22ribu-native, cancel-in-progress: false}
 jobs:
