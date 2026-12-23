@@ -1,0 +1,24 @@
+name: tmp-unzip-bps22ribu-public
+on: workflow_dispatch
+permissions: {contents: write}
+jobs:
+  unzip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -eux
+          unzip -l bps22ribu-public-runner.zip
+          rm -rf /tmp/pub && mkdir -p /tmp/pub
+          unzip -o bps22ribu-public-runner.zip -d /tmp/pub
+          find /tmp/pub -type f | sort
+          diff -u .github/workflows/bps22ribu-native.yml /tmp/pub/.github/workflows/bps22ribu-native.yml || true
+          rsync -a --exclude .github /tmp/pub/ ./
+          rm bps22ribu-public-runner.zip
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A scripts bps22ribu-public-runner.zip
+          git status --short
+          git diff --cached --stat
+          git commit -m "Update bps22ribu runner scripts 2896 60fps" || echo "no changes"
+          git push
