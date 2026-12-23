@@ -23,6 +23,6 @@ jobs:
           ls -lh qc-contact.jpg qc.txt
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add qc-contact.jpg qc.txt
+          git add -f qc-contact.jpg qc.txt
           git commit -m "QC bps22ribu 2896 contact sheet" || echo "no changes"
           git push
