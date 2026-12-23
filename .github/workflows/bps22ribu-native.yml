@@ -30,7 +30,7 @@ jobs:
           echo "start=$START" >> $GITHUB_OUTPUT; echo "end=$END" >> $GITHUB_OUTPUT
       - name: Preflight dummy s=.5
         if: steps.plan.outputs.end != steps.plan.outputs.start
-        run: node runner/scripts/shard-render.mjs --project private-src/bps22ribu/episode --shard ${{ matrix.shard }} --start ${{ steps.plan.outputs.start }} --end ${{ steps.plan.outputs.start }} --fps 60 --scale 0.5 --out /tmp/preflight
+        run: node runner/scripts/shard-render.mjs --project private-src/bps22ribu/episode --shard ${{ matrix.shard }} --start ${{ steps.plan.outputs.start }} --end $(( ${{ steps.plan.outputs.start }} + 1 )) --fps 60 --scale 0.5 --out /tmp/preflight
       - name: Render native s=1
         if: steps.plan.outputs.end != steps.plan.outputs.start
         run: node runner/scripts/shard-render.mjs --project private-src/bps22ribu/episode --shard ${{ matrix.shard }} --start ${{ steps.plan.outputs.start }} --end ${{ steps.plan.outputs.end }} --fps 60 --scale 1 --out frames
