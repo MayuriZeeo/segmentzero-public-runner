@@ -30,10 +30,24 @@ jobs:
           echo "start=$START" >> $GITHUB_OUTPUT; echo "end=$END" >> $GITHUB_OUTPUT
       - name: Preflight dummy s=.5
         if: steps.plan.outputs.end != steps.plan.outputs.start
-        run: node runner/scripts/shard-render.mjs --project private-src/bps22ribu/episode --shard ${{ matrix.shard }} --start ${{ steps.plan.outputs.start }} --end $(( ${{ steps.plan.outputs.start }} + 1 )) --fps 60 --scale 0.5 --out /tmp/preflight
+        run: node runner/scripts/shard-render.mjs --project private-src/bps22ribu/episode --shard ${{ matrix.shard }} --start-frame ${{ steps.plan.outputs.start }} --end-frame ${{ steps.plan.outputs.end }} --fps 60 --scale 0.5 --preflight --out-dir preflight
       - name: Render native s=1
         if: steps.plan.outputs.end != steps.plan.outputs.start
-        run: node runner/scripts/shard-render.mjs --project private-src/bps22ribu/episode --shard ${{ matrix.shard }} --start ${{ steps.plan.outputs.start }} --end ${{ steps.plan.outputs.end }} --fps 60 --scale 1 --out frames
+        run: node runner/scripts/shard-render.mjs --project private-src/bps22ribu/episode --shard ${{ matrix.shard }} --start-frame ${{ steps.plan.outputs.start }} --end-frame ${{ steps.plan.outputs.end }} --fps 60 --scale 1 --out-dir out/shard-${{ matrix.shard }}
       - uses: actions/upload-artifact@v4
         if: steps.plan.outputs.end != steps.plan.outputs.start
-        with: {name: "bps22ribu-shard-${{ matrix.shard }}", path: frames, if-no-files-found: error, retention-days: 3}
+        with: {name: "bps22ribu-shard-${{ matrix.shard }}", path: "out/shard-*/frame_*.jpg", if-no-files-found: error, retention-days: 1}
+  merge:
+    needs: shard
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: {repository: MayuriZeeo/segmentzero-render, ref: main, token: "${{ secrets.PRIVATE_REPO_TOKEN }}", path: private-src, persist-credentials: false, fetch-depth: 1}
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - uses: actions/download-artifact@v4
+        with: {pattern: "bps22ribu-shard-*", path: shards}
+      - env: {TOTAL_FRAMES: "${{ inputs.total_frames }}", PRIVATE_DIR: private-src/bps22ribu}
+        run: bash private-src/bps22ribu/merge.sh
+      - uses: actions/upload-artifact@v4
+        with: {name: bps22ribu-native-final, path: final/render-final.mp4, if-no-files-found: error, retention-days: 3}
