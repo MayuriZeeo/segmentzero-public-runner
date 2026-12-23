@@ -9,7 +9,7 @@
 import http from 'node:http';
 import os from 'node:os';
 import { readFile, mkdir, writeFile, stat } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -19,7 +19,18 @@ for (let i = 0; i < argv.length; i++)
 
 const ROOT = path.resolve(opt.project || 'project');
 const shard = +(opt.shard ?? 0), start = +(opt['start-frame'] ?? 0), end = +(opt['end-frame'] ?? 0);
-const fps = +(opt.fps || 30), scale = opt.scale || '1';
+let fps = +(opt.fps || 30); const scale = opt.scale || '1';
+// Project render.json (in the private episode) is the source of truth for fps.
+// A stale workflow passing --fps 15 for a 60fps/2896-frame film rendered t=i/15
+// and merge played it at 60 -> visual 4x too fast (bps22ribu, 2026-12-24).
+// Override any mismatched --fps instead of silently producing a wrong-speed film.
+let cfg = null;
+try { cfg = JSON.parse(readFileSync(path.join(ROOT, 'render.json'), 'utf8')); } catch {}
+if (cfg?.fps) {
+  if (cfg.fps !== fps) console.log(`[shard ${shard}] WARN --fps ${fps} != render.json fps ${cfg.fps}; pakai ${cfg.fps}`);
+  fps = cfg.fps;
+  if (cfg.total_frames && end > cfg.total_frames) { console.error(`ERROR end-frame ${end} > render.json total_frames ${cfg.total_frames}`); process.exit(2); }
+}
 const outDir = path.resolve(opt['out-dir'] || `out/shard-${String(shard).padStart(2, '0')}`);
 if (!(end > start)) { console.error('ERROR: --end-frame (exclusive) must be > --start-frame'); process.exit(2); }
 
@@ -84,7 +95,9 @@ async function renderRange(s, e, q) {
   const t00 = Date.now();
   await tab.goto(`http://127.0.0.1:${port}/index.html?${q}`);
   await tab.waitForFunction('window.READY===true', { timeout: 300000 });
-  console.log(`[shard ${shard}] startup ${((Date.now() - t00) / 1000).toFixed(1)}s DUR=${await tab.evaluate('window.DUR')}`);
+  const dur = await tab.evaluate('window.DUR');
+  console.log(`[shard ${shard}] startup ${((Date.now() - t00) / 1000).toFixed(1)}s DUR=${dur} fps=${fps} frame ${s}..${e - 1} = t ${(s / fps).toFixed(3)}..${((e - 1) / fps).toFixed(3)}s`);
+  if (cfg?.dur && Math.abs(dur - cfg.dur) > .05) { console.error(`ERROR DUR ${dur} != render.json dur ${cfg.dur}`); process.exit(2); }
   const todo = [];
   for (let i = s; i < e; i++) if (!existsSync(fname(i))) todo.push(i);
   for (let k = 0; k < todo.length; k += 5) {
