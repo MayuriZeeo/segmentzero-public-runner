@@ -25,15 +25,17 @@ jobs:
           ls private/kemiskinan864
       - uses: actions/setup-node@v4
         with: {node-version: "22"}
-      - run: npm i puppeteer-core@23 --no-save
-      - name: Install Chrome headless shell
-        run: npx -y @puppeteer/browsers install chrome-headless-shell@stable --path "$RUNNER_TEMP/browsers" | tee chrome.txt; echo "CHROME=$(awk '{print $2}' chrome.txt | tail -1)" >> "$GITHUB_ENV"
+      - name: Install
+        run: |
+          npm i puppeteer-core@23 --no-save
+          npx -y @puppeteer/browsers install chrome-headless-shell@stable --path "$RUNNER_TEMP/browsers" | tee /tmp/chrome.txt
+          echo "CHROME_PATH=$(awk '{print $2}' /tmp/chrome.txt | tail -1)" >> "$GITHUB_ENV"
       - name: Plan
         id: plan
-        run: read START END <<<"$(python3 scripts/plan.py ${{ inputs.total_frames }} 30 ${{ matrix.shard }})"; echo "start=$START" >>"$GITHUB_OUTPUT"; echo "count=$((END-START))" >>"$GITHUB_OUTPUT"; echo "shard=${{ matrix.shard }} start=$START count=$((END-START)) fps=60"
+        run: read START END <<<"$(python3 scripts/plan.py ${{ inputs.total_frames }} 30 ${{ matrix.shard }})"; echo "start=$START" >>"$GITHUB_OUTPUT"; echo "end=$END" >>"$GITHUB_OUTPUT"; echo "count=$((END-START))" >>"$GITHUB_OUTPUT"; echo "shard=${{ matrix.shard }} start=$START end=$END fps=60"
       - name: Render shard 60fps
         if: steps.plan.outputs.count != '0'
-        run: mkdir -p out; node scripts/shard-render.mjs --project kemiskinan864 --private-dir "$PWD/private/kemiskinan864" --start-frame ${{ steps.plan.outputs.start }} --frame-count ${{ steps.plan.outputs.count }} --fps 60 --concurrency 3 --output-dir "$PWD/out" --browser-executable "$CHROME"; ls out | wc -l
+        run: mkdir -p out; node scripts/shard-render.mjs --project "$PWD/private/kemiskinan864/episode" --shard ${{ matrix.shard }} --start-frame ${{ steps.plan.outputs.start }} --end-frame ${{ steps.plan.outputs.end }} --fps 60 --concurrency 3 --out-dir "$PWD/out"; ls out | wc -l
       - uses: actions/upload-artifact@v4
         if: steps.plan.outputs.count != '0'
         with: {name: "kemiskinan864-shard-${{ matrix.shard }}", path: "out/*.jpg", retention-days: 3, compression-level: 0, if-no-files-found: error}
@@ -51,7 +53,7 @@ jobs:
         run: |
           ls shards | wc -l; test "$(ls shards/*.jpg | wc -l)" = "${{ inputs.total_frames }}"
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core >/dev/null
-          chmod +x private/kemiskinan864/merge.sh; PRIVATE_DIR="$PWD/private/kemiskinan864" SHARDS_DIR="$PWD/shards" OUTPUT_DIR="$PWD/final" TOTAL_FRAMES="${{ inputs.total_frames }}" bash private/kemiskinan864/merge.sh
+          chmod +x private/kemiskinan864/merge.sh; TOTAL_FRAMES="${{ inputs.total_frames }}" PRIVATE_DIR="$PWD/private/kemiskinan864" bash private/kemiskinan864/merge.sh
           ffprobe -v error -show_entries stream=width,height,avg_frame_rate,r_frame_rate,nb_frames,duration -show_entries format=duration,size -of default=noprint_wrappers=1 final/render-final.mp4
           ls -lh final/render-final.mp4
       - uses: actions/upload-artifact@v4
