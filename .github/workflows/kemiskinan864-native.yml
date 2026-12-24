@@ -22,12 +22,14 @@ jobs:
           test -f private/kemiskinan864/episode/render.json
           grep -o '"fps"[[:space:]]*:[[:space:]]*60' private/kemiskinan864/episode/render.json
           python3 -c "import json; d=json.load(open('private/kemiskinan864/episode/render.json')); print('FPS=',d.get('fps')); assert d.get('fps')==60"
-          ls private/kemiskinan864
+          ls private/kemiskinan864 private/kemiskinan864/episode
       - uses: actions/setup-node@v4
         with: {node-version: "22"}
       - name: Install
         run: |
           npm i puppeteer-core@23 --no-save
+          npm i three@0.160.0 --prefix private/kemiskinan864/episode --no-save --ignore-scripts
+          ls private/kemiskinan864/episode/node_modules/three/build
           npx -y @puppeteer/browsers install chrome-headless-shell@stable --path "$RUNNER_TEMP/browsers" | tee /tmp/chrome.txt
           echo "CHROME_PATH=$(awk '{print $2}' /tmp/chrome.txt | tail -1)" >> "$GITHUB_ENV"
       - name: Plan
