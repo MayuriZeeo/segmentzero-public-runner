@@ -3,20 +3,23 @@ on:
   workflow_dispatch:
     inputs:
       total_frames:
-        description: "total frames (2316 = 38.6s @60fps)"
+        description: "total_frames dari render.json bullymalang"
         required: true
-        default: "2316"
+        type: number
+        default: 2316
+permissions:
+  contents: read
 concurrency:
-  group: bullymalang-v2-${{ github.ref }}
+  group: bullymalang-v2
   cancel-in-progress: false
 jobs:
   shard:
     name: shard-${{ matrix.shard }}
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 350
     strategy:
       fail-fast: false
-      max-parallel: 20
+      max-parallel: 30
       matrix:
         shard: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29]
     steps:
@@ -38,7 +41,7 @@ jobs:
           mkdir -p .puppeteer
           npx -y @puppeteer/browsers install chrome-headless-shell@stable --path "$PWD/.puppeteer"
           echo "CHROME_PATH=$(find $PWD/.puppeteer -name chrome-headless-shell -type f | head -1)" >> $GITHUB_ENV
-          cd private-src/bullymalang/episode && npm install --no-audit --no-fund puppeteer-core three@0.160.0
+          cd private-src/bullymalang/episode && (npm install --no-audit --no-fund puppeteer-core three@0.170.0 || npm install --no-audit --no-fund)
       - id: plan
         env:
           TOTAL_FRAMES: "${{ inputs.total_frames }}"
@@ -48,17 +51,17 @@ jobs:
           echo "start=$START" >> $GITHUB_OUTPUT; echo "end=$END" >> $GITHUB_OUTPUT
       - name: Preflight dummy s=.5
         if: steps.plan.outputs.end != steps.plan.outputs.start
-        run: node runner/scripts/shard-render.mjs --project private-src/bullymalang/episode --shard ${{ matrix.shard }} --start ${{ steps.plan.outputs.start }} --end $(( ${{ steps.plan.outputs.start }} + 1 )) --out out --scale 0.5 --quality 80
+        run: node runner/scripts/shard-render.mjs --project private-src/bullymalang/episode --shard ${{ matrix.shard }} --start-frame ${{ steps.plan.outputs.start }} --end-frame ${{ steps.plan.outputs.end }} --fps 60 --scale 0.5 --preflight --out-dir preflight
       - name: Render native s=1
         if: steps.plan.outputs.end != steps.plan.outputs.start
-        run: node runner/scripts/shard-render.mjs --project private-src/bullymalang/episode --shard ${{ matrix.shard }} --start ${{ steps.plan.outputs.start }} --end ${{ steps.plan.outputs.end }} --out out --scale 1 --quality 92
+        run: node runner/scripts/shard-render.mjs --project private-src/bullymalang/episode --shard ${{ matrix.shard }} --start-frame ${{ steps.plan.outputs.start }} --end-frame ${{ steps.plan.outputs.end }} --fps 60 --scale 1 --out-dir out/shard-${{ matrix.shard }}
       - uses: actions/upload-artifact@v4
         if: steps.plan.outputs.end != steps.plan.outputs.start
         with:
           name: "bullymalang-v2-shard-${{ matrix.shard }}"
           path: "out/shard-*/frame_*.jpg"
           if-no-files-found: error
-          retention-days: 3
+          retention-days: 1
   merge:
     needs: shard
     runs-on: ubuntu-latest
