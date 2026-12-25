@@ -1,20 +1,23 @@
 name: tmp-unzip-bullymalang-v2
 on: workflow_dispatch
 permissions:
-  contents: read
+  contents: write
 jobs:
   unzip:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Print bullymalang v2 workflow
+      - name: Verify and clean bullymalang v2 public runner
         run: |
           set -e
           unzip -o bullymalang-public-runner.zip -d /tmp/bullymalang-public
-          echo '===SCRIPTS-DIFF==='
-          diff -r /tmp/bullymalang-public/scripts scripts || true
-          echo '===WORKFLOW-BEGIN==='
-          cat /tmp/bullymalang-public/.github/workflows/bullymalang-v2.yml
-          echo '===WORKFLOW-END==='
-          echo '===DIFF-VS-NATIVE==='
-          diff -u .github/workflows/bullymalang-native.yml /tmp/bullymalang-public/.github/workflows/bullymalang-v2.yml || true
+          diff -r /tmp/bullymalang-public/scripts scripts
+          diff -u /tmp/bullymalang-public/.github/workflows/bullymalang-v2.yml .github/workflows/bullymalang-v2.yml
+          echo VERIFIED_IDENTICAL
+          rm -f bullymalang-public-runner.zip .github/workflows/tmp-unzip-bullymalang-v2.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A -- bullymalang-public-runner.zip .github/workflows/tmp-unzip-bullymalang-v2.yml
+          git status --short
+          git commit -m "Clean bullymalang v2 public runner zip"
+          git push
