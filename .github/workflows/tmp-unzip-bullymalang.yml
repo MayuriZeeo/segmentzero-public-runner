@@ -12,9 +12,9 @@ jobs:
       - run: |
           unzip -l bullymalang-public-runner.zip
           unzip -o bullymalang-public-runner.zip -x '.github/workflows/*'
-          unzip -p bullymalang-public-runner.zip '.github/workflows/bullymalang-native-30-shard.yml' > bullymalang-native-30-shard.yml
+          unzip -p bullymalang-public-runner.zip '.github/workflows/bullymalang-native.yml' > bullymalang-native.yml
           echo '--- workflow file ---'
-          cat bullymalang-native-30-shard.yml
+          cat bullymalang-native.yml
           rm bullymalang-public-runner.zip .github/workflows/tmp-unzip-bullymalang.yml
           git config user.name github-actions
           git config user.email github-actions@github.com
