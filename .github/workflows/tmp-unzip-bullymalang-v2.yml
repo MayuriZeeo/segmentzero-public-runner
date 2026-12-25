@@ -1,32 +1,20 @@
 name: tmp-unzip-bullymalang-v2
 on: workflow_dispatch
 permissions:
-  contents: write
+  contents: read
 jobs:
   unzip:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          token: ${{ secrets.PRIVATE_REPO_TOKEN }}
-      - name: Unzip bullymalang v2 public runner
+      - name: Print bullymalang v2 workflow
         run: |
           set -e
-          unzip -l bullymalang-public-runner.zip
-          rm -rf /tmp/bullymalang-public && mkdir -p /tmp/bullymalang-public
           unzip -o bullymalang-public-runner.zip -d /tmp/bullymalang-public
-          find /tmp/bullymalang-public -type f | sort
-          WF=$(find /tmp/bullymalang-public -type f \( -name 'bullymalang-v2.yml' -o -name 'bullymalang-v2.yaml' -o -name 'bullymalang-v2-30-shard.yml' -o -name 'bullymalang-v2-30-shard.yaml' \) | head -n 1)
-          test -n "$WF"
-          grep -q 'bullymalang-v2-30-shard' "$WF"
-          mkdir -p .github/workflows scripts
-          cp "$WF" .github/workflows/
-          if [ -d /tmp/bullymalang-public/scripts ]; then cp -a /tmp/bullymalang-public/scripts/. scripts/; fi
-          rm -f bullymalang-public-runner.zip .github/workflows/tmp-unzip-bullymalang-v2.yml
-          ls -la .github/workflows scripts
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A -- .github/workflows scripts bullymalang-public-runner.zip
-          git status --short
-          git commit -m "Unzip bullymalang v2 public runner"
-          git push
+          echo '===SCRIPTS-DIFF==='
+          diff -r /tmp/bullymalang-public/scripts scripts || true
+          echo '===WORKFLOW-BEGIN==='
+          cat /tmp/bullymalang-public/.github/workflows/bullymalang-v2.yml
+          echo '===WORKFLOW-END==='
+          echo '===DIFF-VS-NATIVE==='
+          diff -u .github/workflows/bullymalang-native.yml /tmp/bullymalang-public/.github/workflows/bullymalang-v2.yml || true
