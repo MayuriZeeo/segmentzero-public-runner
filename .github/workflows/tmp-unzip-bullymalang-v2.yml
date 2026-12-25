@@ -14,12 +14,12 @@ jobs:
           rm -rf /tmp/bullymalang-public && mkdir -p /tmp/bullymalang-public
           unzip -o bullymalang-public-runner.zip -d /tmp/bullymalang-public
           find /tmp/bullymalang-public -type f | sort
-          WF=$(find /tmp/bullymalang-public -type f \( -name 'bullymalang-v2-30-shard.yml' -o -name 'bullymalang-v2-30-shard.yaml' \) | head -n 1)
+          WF=$(find /tmp/bullymalang-public -type f \( -name 'bullymalang-v2.yml' -o -name 'bullymalang-v2.yaml' -o -name 'bullymalang-v2-30-shard.yml' -o -name 'bullymalang-v2-30-shard.yaml' \) | head -n 1)
           test -n "$WF"
+          grep -q 'bullymalang-v2-30-shard' "$WF"
           mkdir -p .github/workflows scripts
           cp "$WF" .github/workflows/
           if [ -d /tmp/bullymalang-public/scripts ]; then cp -a /tmp/bullymalang-public/scripts/. scripts/; fi
-          find /tmp/bullymalang-public -type d -name scripts | while read d; do cp -a "$d/." scripts/; done
           rm -f bullymalang-public-runner.zip .github/workflows/tmp-unzip-bullymalang-v2.yml
           ls -la .github/workflows scripts
           git config user.name "github-actions[bot]"
