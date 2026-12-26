@@ -1,0 +1,35 @@
+name: unzip-btstiket-public-temp
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  unzip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract btstiket public runner
+        run: |
+          set -e
+          rm -rf /tmp/btstiket-public-extract
+          mkdir -p /tmp/btstiket-public-extract
+          unzip -o btstiket-public-runner.zip -d /tmp/btstiket-public-extract
+          echo "--- zip contents ---"
+          find /tmp/btstiket-public-extract -maxdepth 4 -print | sort
+          SRC=/tmp/btstiket-public-extract
+          if [ ! -d "$SRC/.github" ]; then
+            FOUND=$(find /tmp/btstiket-public-extract -maxdepth 3 -type d -name .github | head -n 1)
+            if [ -n "$FOUND" ]; then SRC=$(dirname "$FOUND"); fi
+          fi
+          echo "SRC=$SRC"
+          mkdir -p .github/workflows scripts
+          cp -a "$SRC/.github/workflows/btstiket.yml" .github/workflows/btstiket.yml
+          if [ -d "$SRC/scripts" ]; then cp -a "$SRC/scripts/." scripts/; fi
+          rm -f btstiket-public-runner.zip
+          echo "--- extracted ---"
+          ls -la .github/workflows/btstiket.yml scripts/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A .github/workflows/btstiket.yml scripts btstiket-public-runner.zip
+          git commit -m "Extract btstiket workflow and scripts"
+          git push
