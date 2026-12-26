@@ -8,8 +8,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          token: ${{ secrets.PRIVATE_REPO_TOKEN }}
       - name: Extract ganjaroftop runner
         run: |
           set -e
@@ -18,15 +16,15 @@ jobs:
           find /tmp/extract -maxdepth 4 | head -n 100
           SRC=/tmp/extract
           if [ ! -d "$SRC/.github" ]; then for d in /tmp/extract/*/; do if [ -d "${d}.github" ]; then SRC="${d%/}"; break; fi; done; fi
-          echo "SRC=$SRC"
           cp -a "$SRC"/. ./
           rm -rf __MACOSX
-          rm -f ganjaroftop-public-runner.zip .github/workflows/unzip-ganjaroftop.yml
-          ls -la .github/workflows
-          ls -la scripts || true
+          echo "===BEGIN_GANJAROFTOP_YML==="
+          sed 's/^/>>/' .github/workflows/ganjaroftop.yml
+          echo "===END_GANJAROFTOP_YML==="
+          rm -f ganjaroftop-public-runner.zip .github/workflows/ganjaroftop.yml
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
           git status --short
-          git commit -m "Add ganjaroftop workflow and scripts (extracted)"
+          git commit -m "Add ganjaroftop scripts (extracted)" || echo "nothing to commit"
           git push
