@@ -1,0 +1,74 @@
+name: kapalkandas-30-shard
+
+on:
+  workflow_dispatch:
+    inputs:
+      total_frames: {description: "total_frames dari render.json kapalkandas", required: true, type: number, default: 2237}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kapalkandas-30-shard
+  cancel-in-progress: false
+
+jobs:
+  shard:
+    name: kapalkandas shard ${{ matrix.shard }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      max-parallel: 30
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: runner
+      - uses: actions/checkout@v4
+        with: {repository: MayuriZeeo/segmentzero-render, token: "${{ secrets.PRIVATE_REPO_TOKEN }}", path: private-src, persist-credentials: false, fetch-depth: 1}
+      - name: Install Chrome and episode dependencies
+        run: |
+          nproc; free -h; df -h .
+          mkdir -p .puppeteer
+          PUPPETEER_CACHE_DIR=$PWD/.puppeteer npx -y @puppeteer/browsers install chrome-headless-shell@stable
+          echo "CHROME_PATH=$(find $PWD/.puppeteer -name chrome-headless-shell -type f | head -1)" >> $GITHUB_ENV
+          cd private-src/kapalkandas/episode && npm install --ignore-scripts --no-audit --no-fund
+      - id: plan
+        env:
+          TOTAL_FRAMES: ${{ inputs.total_frames }}
+          SHARD: ${{ matrix.shard }}
+        run: |
+          read START END < <(python3 runner/scripts/plan.py "$TOTAL_FRAMES" 30 "$SHARD")
+          echo "start=$START" >> $GITHUB_OUTPUT; echo "end=$END" >> $GITHUB_OUTPUT; echo "shard=$SHARD start=$START end=$END"
+      - name: Preflight shard
+        if: steps.plan.outputs.start != steps.plan.outputs.end
+        run: node runner/scripts/shard-render.mjs private-src/kapalkandas/episode --shard ${{ matrix.shard }} --start ${{ steps.plan.outputs.start }} --end ${{ steps.plan.outputs.end }} --scale 0.5 --limit 2
+      - name: Render shard native
+        if: steps.plan.outputs.start != steps.plan.outputs.end
+        run: node runner/scripts/shard-render.mjs private-src/kapalkandas/episode --shard ${{ matrix.shard }} --start ${{ steps.plan.outputs.start }} --end ${{ steps.plan.outputs.end }} --scale 1
+      - uses: actions/upload-artifact@v4
+        if: steps.plan.outputs.start != steps.plan.outputs.end
+        with: {name: "kapalkandas-shard-${{ matrix.shard }}", path: "out/shard-*/frame_*.jpg", if-no-files-found: error, retention-days: 1}
+  merge:
+    name: merge kapalkandas
+    needs: shard
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: runner
+      - uses: actions/checkout@v4
+        with: {repository: MayuriZeeo/segmentzero-render, token: "${{ secrets.PRIVATE_REPO_TOKEN }}", path: private-src, persist-credentials: false, fetch-depth: 1}
+      - uses: actions/download-artifact@v4
+        with: {pattern: "kapalkandas-shard-*", path: artifacts}
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Merge with private audio and encode
+        env:
+          TOTAL_FRAMES: ${{ inputs.total_frames }}
+        run: bash private-src/kapalkandas/merge.sh artifacts private-src/kapalkandas "$TOTAL_FRAMES"
+      - uses: actions/upload-artifact@v4
+        with: {name: kapalkandas-final, path: "kapalkandas-final.mp4", if-no-files-found: error, retention-days: 7}
