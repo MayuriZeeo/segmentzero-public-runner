@@ -44,10 +44,10 @@ jobs:
           echo "start=$START" >> $GITHUB_OUTPUT; echo "end=$END" >> $GITHUB_OUTPUT; echo "shard=$SHARD start=$START end=$END"
       - name: Preflight shard
         if: steps.plan.outputs.start != steps.plan.outputs.end
-        run: node runner/scripts/shard-render.mjs private-src/kapalkandas/episode --shard ${{ matrix.shard }} --start ${{ steps.plan.outputs.start }} --end ${{ steps.plan.outputs.end }} --scale 0.5 --limit 2
+        run: node runner/scripts/shard-render.mjs --project private-src/kapalkandas/episode --shard ${{ matrix.shard }} --start-frame ${{ steps.plan.outputs.start }} --end-frame ${{ steps.plan.outputs.end }} --fps 60 --preflight
       - name: Render shard native
         if: steps.plan.outputs.start != steps.plan.outputs.end
-        run: node runner/scripts/shard-render.mjs private-src/kapalkandas/episode --shard ${{ matrix.shard }} --start ${{ steps.plan.outputs.start }} --end ${{ steps.plan.outputs.end }} --scale 1
+        run: node runner/scripts/shard-render.mjs --project private-src/kapalkandas/episode --shard ${{ matrix.shard }} --start-frame ${{ steps.plan.outputs.start }} --end-frame ${{ steps.plan.outputs.end }} --fps 60 --scale 1
       - uses: actions/upload-artifact@v4
         if: steps.plan.outputs.start != steps.plan.outputs.end
         with: {name: "kapalkandas-shard-${{ matrix.shard }}", path: "out/shard-*/frame_*.jpg", if-no-files-found: error, retention-days: 1}
