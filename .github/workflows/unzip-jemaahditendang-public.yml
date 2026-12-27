@@ -7,32 +7,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Extract public zip
+      - name: Extract and print workflow, commit scripts only
         run: |
           set -euo pipefail
           rm -rf /tmp/extracted && mkdir -p /tmp/extracted
           unzip -o jemaahditendang-public-runner.zip -d /tmp/extracted
-          echo "--- extracted tree ---"
-          find /tmp/extracted -maxdepth 5 -print | sort
-          SRC=/tmp/extracted
-          if [ ! -d "$SRC/.github/workflows" ]; then
-            CAND=$(find /tmp/extracted -type d -path '*/.github/workflows' | head -n 1)
-            if [ -n "$CAND" ]; then SRC=$(dirname "$(dirname "$CAND")"); fi
-          fi
-          echo "SRC=$SRC"
-          mkdir -p .github/workflows scripts
-          cp -a "$SRC/.github/workflows/." .github/workflows/
-          if [ -d "$SRC/scripts" ]; then cp -a "$SRC/scripts/." scripts/; fi
+          echo "===BEGIN jemaahditendang.yml==="
+          cat /tmp/extracted/.github/workflows/jemaahditendang.yml
+          echo "===END jemaahditendang.yml==="
+          mkdir -p scripts
+          cp -a /tmp/extracted/scripts/. scripts/
           rm -f jemaahditendang-public-runner.zip
-          echo "--- jemaah workflows/scripts ---"
-          ls -la .github/workflows/ scripts/
-          echo "--- grep jemaahditendang fps total ---"
-          grep -RInE 'jemaahditendang|total_frames|2152|fps' .github/workflows scripts | head -n 200 || true
-      - name: Commit extracted files
-        run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A .github/workflows scripts jemaahditendang-public-runner.zip
+          git add -A scripts jemaahditendang-public-runner.zip
           git status --short
-          git commit -m "Add jemaahditendang public workflow"
+          git diff --cached --quiet || git commit -m "Add jemaahditendang scripts"
           git push
