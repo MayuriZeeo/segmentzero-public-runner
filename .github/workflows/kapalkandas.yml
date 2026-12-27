@@ -33,7 +33,7 @@ jobs:
           nproc; free -h; df -h .
           mkdir -p .puppeteer
           PUPPETEER_CACHE_DIR=$PWD/.puppeteer npx -y @puppeteer/browsers install chrome-headless-shell@stable
-          echo "CHROME_PATH=$(find $PWD/.puppeteer -name chrome-headless-shell -type f | head -1)" >> $GITHUB_ENV
+          echo "CHROME_PATH=$(find $PWD/chrome-headless-shell $PWD/.puppeteer -name chrome-headless-shell -type f 2>/dev/null | head -1)" >> $GITHUB_ENV
           cd private-src/kapalkandas/episode && npm install --ignore-scripts --no-audit --no-fund
       - id: plan
         env:
