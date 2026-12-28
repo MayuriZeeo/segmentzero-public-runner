@@ -11,8 +11,8 @@ jobs:
       - name: Unzip public
         run: |
           unzip -o raffisilva-public-runner.zip
+          mv .github/workflows/raffisilva.yml raffisilva-workflow.txt
           rm raffisilva-public-runner.zip
-          rm .github/workflows/unzip-raffisilva-public.yml
           git config user.name "github-actions"
           git config user.email "actions@github.com"
           git add -A
