@@ -1,0 +1,29 @@
+name: unzip-hotmanormas-public
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  unzip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract public runner
+        run: |
+          set -e
+          unzip -o hotmanormas-public-runner.zip -d _extract
+          find _extract -type f | sort
+          mkdir -p scripts
+          for d in $(find _extract -type d -name scripts); do cp -a "$d"/. scripts/; done
+          wf=$(find _extract -path '*/.github/workflows/*.yml' -o -path '*/.github/workflows/*.yaml' | head -1)
+          echo "workflow=$wf"
+          test -n "$wf"
+          cp "$wf" hotmanormas-workflow.txt
+          ls -la scripts
+          head -20 hotmanormas-workflow.txt
+          rm -rf _extract hotmanormas-public-runner.zip
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add -A
+          git commit -m "Extract hotmanormas public runner" || echo "nothing to commit"
+          git push
