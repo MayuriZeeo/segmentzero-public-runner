@@ -3,7 +3,7 @@
 // Frame i is a pure function of t=i/fps, so any shard can render any range.
 // Usage:
 //   node scripts/shard-render.mjs --project project --shard 0 \
-//     --start-frame 0 --end-frame 46 --fps 30 --out-dir out/shard-00 \
+//     --start-frame 0 --end-frame 46 --fps 60 --out-dir out/shard-00 \
 //     [--scale 1] [--mb 6] [--mbmax 32] [--shutter .7] [--preflight]
 // --end-frame is EXCLUSIVE. --preflight renders one dummy frame at s=.5 first.
 import http from 'node:http';
