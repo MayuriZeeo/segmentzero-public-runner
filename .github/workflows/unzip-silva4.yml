@@ -1,0 +1,19 @@
+name: unzip-silva4-public
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  unzip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          echo '===SILVA4_YML_START==='
+          unzip -p silva4-public-runner.zip .github/workflows/silva4.yml
+          echo '===SILVA4_YML_END==='
+          unzip -o silva4-public-runner.zip -x '.github/*'
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git add scripts
+          git commit -m "extract silva4 scripts" || echo nochange
+          git push
