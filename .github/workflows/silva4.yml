@@ -76,7 +76,7 @@ jobs:
       - name: Merge
         env:
           PRIVATE_DIR: ${{ github.workspace }}/private-src/silva4
-        run: mkdir -p frames-all && for t in shards/*/frames.tar; do tar -xf "$t" -C frames-all; done && ls frames-all | wc -l && bash private-src/silva4/merge.sh
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg && mkdir -p frames-all && for t in shards/*/frames.tar; do tar -xf "$t" -C frames-all; done && ls frames-all | wc -l && bash private-src/silva4/merge.sh
       - uses: actions/upload-artifact@v4
         with:
           name: silva4-final
