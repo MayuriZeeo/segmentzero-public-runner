@@ -39,7 +39,7 @@ jobs:
           cd private-src/silva4/episode
           for i in 1 2 3 4 5; do npm install puppeteer-core three@0.170.0 && break || sleep 20; done
       - name: Plan shard
-        run: python3 runner/scripts/plan.py --total "${{ inputs.total_frames }}" --shards 30 --index "${{ matrix.shard }}" > shard.env && cat shard.env
+        run: python3 runner/scripts/plan.py "${{ inputs.total_frames }}" 30 "${{ matrix.shard }}" > shard.env && cat shard.env
       - name: Preflight
         run: |
           source shard.env
