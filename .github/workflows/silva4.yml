@@ -43,12 +43,12 @@ jobs:
       - name: Preflight
         run: |
           source shard.env
-          node runner/scripts/shard-render.mjs --project private-src/silva4/episode --start "$START" --count 1 --fps 60 --out preflight --scale 0.5
+          node runner/scripts/shard-render.mjs --project private-src/silva4/episode --start-frame "$START" --end-frame "$((START + 1))" --fps 60 --out preflight --scale 0.5
           ls -la preflight
       - name: Render shard
         run: |
           source shard.env
-          node runner/scripts/shard-render.mjs --project private-src/silva4/episode --start "$START" --count "$COUNT" --fps 60 --out frames --scale 1
+          node runner/scripts/shard-render.mjs --project private-src/silva4/episode --start-frame "$START" --end-frame "$END" --fps 60 --out frames --scale 1
           tar -cf frames.tar -C frames .
           ls -lh frames.tar
       - uses: actions/upload-artifact@v4
