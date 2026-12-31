@@ -1,0 +1,75 @@
+name: laskarhedon-30-shard
+on:
+  workflow_dispatch:
+    inputs:
+      total_frames: {description: "total_frames dari render.json laskarhedon", required: true, type: number, default: 1065}
+permissions: {contents: read}
+concurrency: {group: laskarhedon, cancel-in-progress: false}
+jobs:
+  shard:
+    name: shard-${{ matrix.shard }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy: {fail-fast: false, max-parallel: 30, matrix: {shard: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29]}}
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: runner, persist-credentials: false}
+      - uses: actions/checkout@v4
+        with: {repository: MayuriZeeo/segmentzero-render, ref: main, token: "${{ secrets.PRIVATE_REPO_TOKEN }}", path: private-src, persist-credentials: false}
+      - name: Install Chrome headless shell + deps
+        run: |
+          nproc; free -h; test -f private-src/laskarhedon/episode/index.html
+          mkdir -p .puppeteer
+          npx -y @puppeteer/browsers install chrome-headless-shell@stable --path "$PWD/.puppeteer"
+          echo "CHROME_PATH=$(find $PWD/.puppeteer -name chrome-headless-shell -type f | head -1)" >> $GITHUB_ENV
+          cd private-src/laskarhedon/episode && npm install --no-audit --no-fund puppeteer-core three@0.170.0
+      - id: plan
+        env: {TOTAL_FRAMES: "${{ inputs.total_frames }}", SHARD: "${{ matrix.shard }}"}
+        run: |
+          read START END < <(python3 runner/scripts/plan.py "$TOTAL_FRAMES" 30 "$SHARD")
+          echo "start=$START" >> $GITHUB_OUTPUT; echo "end=$END" >> $GITHUB_OUTPUT
+      - name: Preflight dummy s=.5
+        if: steps.plan.outputs.end != steps.plan.outputs.start
+        run: node runner/scripts/shard-render.mjs --project private-src/laskarhedon/episode --shard ${{ matrix.shard }} --start ${{ steps.plan.outputs.start }} --end ${{ steps.plan.outputs.end }} --scale 0.5 --limit 2 --out preflight
+      - uses: actions/upload-artifact@v4
+        if: steps.plan.outputs.end != steps.plan.outputs.start
+        with: {name: "preflight-${{ matrix.shard }}", path: preflight, if-no-files-found: error}
+      - name: Render shard full
+        if: steps.plan.outputs.end != steps.plan.outputs.start
+        timeout-minutes: 340
+        run: node runner/scripts/shard-render.mjs --project private-src/laskarhedon/episode --shard ${{ matrix.shard }} --start ${{ steps.plan.outputs.start }} --end ${{ steps.plan.outputs.end }} --scale 1 --out frames
+      - name: Pack shard tar
+        if: steps.plan.outputs.end != steps.plan.outputs.start
+        run: |
+          tar -cf shard-${{ matrix.shard }}.tar -C frames .
+          ls -lh shard-*.tar; ls frames | wc -l
+      - uses: actions/upload-artifact@v4
+        if: steps.plan.outputs.end != steps.plan.outputs.start
+        with: {name: "shard-${{ matrix.shard }}", path: "shard-${{ matrix.shard }}.tar", if-no-files-found: error}
+  merge:
+    needs: shard
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: {repository: MayuriZeeo/segmentzero-render, ref: main, token: "${{ secrets.PRIVATE_REPO_TOKEN }}", path: private-src, persist-credentials: false}
+      - uses: actions/download-artifact@v4
+        with: {pattern: "shard-*", path: shards, merge-multiple: true}
+      - name: Install ffmpeg + unpack frames
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          ls private-src/laskarhedon/episode/assets/audio/; ls shards | head
+          mkdir -p frames; for t in shards/*.tar; do tar -xf "$t" -C frames; done; ls frames | wc -l; ls frames | head; ls frames | tail
+      - name: Merge audio + video
+        env: {TOTAL_FRAMES: "${{ inputs.total_frames }}"}
+        run: |
+          python3 - <<'PY'
+          import json,os
+          cfg=json.load(open('private-src/laskarhedon/episode/render.json')); fps=cfg.get('fps',30); total=int(os.environ['TOTAL_FRAMES']); dur=total/fps
+          print('fps',fps,'total',total,'DUR',dur)
+          open(os.environ['GITHUB_ENV'],'a').write(f"FPS={fps}\nDUR={dur}\n")
+          PY
+          ffmpeg -y -framerate "$FPS" -i frames/frame-%05d.jpg -i private-src/laskarhedon/episode/assets/audio/music.mp3 -t "$DUR" -c:v libx264 -pix_fmt yuv420p -r "$FPS" -c:a aac -b:a 192k -shortest laskarhedon-final.mp4
+          ffprobe -v error -show_entries format=duration,size -show_entries stream=codec_name,width,height,r_frame_rate,nb_frames -of default=noprint_wrappers=1 laskarhedon-final.mp4; ls -lh laskarhedon-final.mp4
+      - uses: actions/upload-artifact@v4
+        with: {name: laskarhedon-final, path: laskarhedon-final.mp4, if-no-files-found: error}
