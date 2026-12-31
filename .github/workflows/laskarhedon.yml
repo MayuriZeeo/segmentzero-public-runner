@@ -30,14 +30,14 @@ jobs:
           echo "start=$START" >> $GITHUB_OUTPUT; echo "end=$END" >> $GITHUB_OUTPUT
       - name: Preflight dummy s=.5
         if: steps.plan.outputs.end != steps.plan.outputs.start
-        run: node runner/scripts/shard-render.mjs --project private-src/laskarhedon/episode --shard ${{ matrix.shard }} --start ${{ steps.plan.outputs.start }} --end ${{ steps.plan.outputs.end }} --scale 0.5 --limit 2 --out preflight
+        run: node runner/scripts/shard-render.mjs --project private-src/laskarhedon/episode --shard ${{ matrix.shard }} --start-frame ${{ steps.plan.outputs.start }} --end-frame ${{ steps.plan.outputs.end }} --scale 0.5 --out-dir preflight --preflight
       - uses: actions/upload-artifact@v4
         if: steps.plan.outputs.end != steps.plan.outputs.start
         with: {name: "preflight-${{ matrix.shard }}", path: preflight, if-no-files-found: error}
       - name: Render shard full
         if: steps.plan.outputs.end != steps.plan.outputs.start
         timeout-minutes: 340
-        run: node runner/scripts/shard-render.mjs --project private-src/laskarhedon/episode --shard ${{ matrix.shard }} --start ${{ steps.plan.outputs.start }} --end ${{ steps.plan.outputs.end }} --scale 1 --out frames
+        run: node runner/scripts/shard-render.mjs --project private-src/laskarhedon/episode --shard ${{ matrix.shard }} --start-frame ${{ steps.plan.outputs.start }} --end-frame ${{ steps.plan.outputs.end }} --scale 1 --out-dir frames
       - name: Pack shard tar
         if: steps.plan.outputs.end != steps.plan.outputs.start
         run: |
