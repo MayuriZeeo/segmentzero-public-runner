@@ -1,0 +1,30 @@
+name: laskarhedon-merge
+on:
+  workflow_dispatch:
+    inputs:
+      run_id: {description: "run id sumber artifact shard", required: true, type: string, default: "52946111146"}
+      total_frames: {description: "total_frames", required: true, type: number, default: 1065}
+permissions: {contents: read, actions: read}
+jobs:
+  merge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: {repository: MayuriZeeo/segmentzero-render, ref: main, token: "${{ secrets.PRIVATE_REPO_TOKEN }}", path: private-src, persist-credentials: false}
+      - uses: actions/download-artifact@v4
+        with: {pattern: "shard-*", path: shards, merge-multiple: true, run-id: "${{ inputs.run_id }}", github-token: "${{ github.token }}"}
+      - name: Install ffmpeg + unpack frames
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          ls private-src/laskarhedon/; ls shards | head -40; ls shards/*.tar | wc -l
+          for t in shards/*.tar; do tar -xf "$t" -C shards; done
+          ls shards/frame_*.jpg | wc -l; ls shards/frame_*.jpg | head; ls shards/frame_*.jpg | tail
+      - name: Merge audio + video
+        env: {TOTAL_FRAMES: "${{ inputs.total_frames }}", PRIVATE_DIR: private-src/laskarhedon}
+        run: |
+          echo "fps=30 total=$TOTAL_FRAMES DUR=35.5"
+          bash private-src/laskarhedon/merge.sh
+          ls -lh final/render-final.mp4
+      - uses: actions/upload-artifact@v4
+        with: {name: laskarhedon-final, path: final/render-final.mp4, if-no-files-found: error}
