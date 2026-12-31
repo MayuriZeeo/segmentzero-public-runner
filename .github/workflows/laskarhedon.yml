@@ -58,18 +58,14 @@ jobs:
       - name: Install ffmpeg + unpack frames
         run: |
           sudo apt-get update && sudo apt-get install -y ffmpeg
-          ls private-src/laskarhedon/episode/assets/audio/; ls shards | head
-          mkdir -p frames; for t in shards/*.tar; do tar -xf "$t" -C frames; done; ls frames | wc -l; ls frames | head; ls frames | tail
+          ls private-src/laskarhedon/; ls shards | head -40; ls shards/*.tar | wc -l
+          for t in shards/*.tar; do tar -xf "$t" -C shards; done
+          ls shards/frame_*.jpg | wc -l; ls shards/frame_*.jpg | head; ls shards/frame_*.jpg | tail
       - name: Merge audio + video
-        env: {TOTAL_FRAMES: "${{ inputs.total_frames }}"}
+        env: {TOTAL_FRAMES: "${{ inputs.total_frames }}", PRIVATE_DIR: private-src/laskarhedon}
         run: |
-          python3 - <<'PY'
-          import json,os
-          cfg=json.load(open('private-src/laskarhedon/episode/render.json')); fps=cfg.get('fps',30); total=int(os.environ['TOTAL_FRAMES']); dur=total/fps
-          print('fps',fps,'total',total,'DUR',dur)
-          open(os.environ['GITHUB_ENV'],'a').write(f"FPS={fps}\nDUR={dur}\n")
-          PY
-          ffmpeg -y -framerate "$FPS" -i frames/frame-%05d.jpg -i private-src/laskarhedon/episode/assets/audio/music.mp3 -t "$DUR" -c:v libx264 -pix_fmt yuv420p -r "$FPS" -c:a aac -b:a 192k -shortest laskarhedon-final.mp4
-          ffprobe -v error -show_entries format=duration,size -show_entries stream=codec_name,width,height,r_frame_rate,nb_frames -of default=noprint_wrappers=1 laskarhedon-final.mp4; ls -lh laskarhedon-final.mp4
+          echo "fps=30 total=$TOTAL_FRAMES DUR=35.5"
+          bash private-src/laskarhedon/merge.sh
+          ls -lh final/render-final.mp4
       - uses: actions/upload-artifact@v4
-        with: {name: laskarhedon-final, path: laskarhedon-final.mp4, if-no-files-found: error}
+        with: {name: laskarhedon-final, path: final/render-final.mp4, if-no-files-found: error}
